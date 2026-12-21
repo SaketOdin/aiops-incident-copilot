@@ -1,0 +1,19 @@
+id: disk-full
+title: Postgres volume fills up
+description: WAL growth fills the postgres volume; writes fail across services.
+seed: 108
+tags: [storage]
+alerts:
+  - {alertname: HighErrorRate, service: orders, minutes: 0, summary: "orders 5xx above 5%"}
+  - {alertname: HighErrorRate, service: catalog, minutes: 1, summary: "catalog 5xx above 5%"}
+metrics:
+  - {service: postgres, metric: disk_used_pct, baseline: 82, shape: ramp, at: -120, to: 100, noise: 0.002}
+  - {service: orders, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -6, to: 0.2}
+  - {service: catalog, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -6, to: 0.08}
+logs:
+  - {service: postgres, template: "could not extend file \"base/16384/2619\": No space left on device", rate: 3, start: -6}
+  - {service: orders, template: "ERROR: could not write to file: No space left on device (SQLSTATE 53100)", rate: 3, start: -6}
+  - {service: catalog, template: "db write failed: SQLSTATE 53100", rate: 1, start: -6}
+ground_truth:
+  root_cause: {category: disk_full, service: postgres}
+  remediation: {action: none}

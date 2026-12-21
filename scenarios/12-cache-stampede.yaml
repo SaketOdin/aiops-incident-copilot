@@ -1,0 +1,20 @@
+id: cache-stampede
+title: Redis restart causes a cache stampede on catalog
+description: Redis restarts and comes back empty; catalog misses hammer postgres.
+seed: 112
+tags: [cache, database]
+alerts:
+  - {alertname: HighLatency, service: catalog, minutes: 0, summary: "catalog p99 above 2s"}
+  - {alertname: HighCPU, service: postgres, severity: warning, minutes: 1, summary: "postgres CPU above 90%"}
+metrics:
+  - {service: redis, metric: restarts, baseline: 0, shape: spike, at: -10, to: 1, duration: 3}
+  - {service: catalog, metric: cache_hit_ratio, baseline: 0.95, shape: step, at: -10, to: 0.12}
+  - {service: catalog, metric: latency_p99_ms, baseline: 150, shape: step, at: -10, to: 2300}
+  - {service: postgres, metric: cpu_util, baseline: 0.3, shape: step, at: -10, to: 0.95}
+  - {service: postgres, metric: connections, baseline: 60, shape: step, at: -10, to: 140}
+logs:
+  - {service: catalog, template: "redis: dial tcp 10.0.9.4:6379: connection refused", rate: 5, start: -10, end: -8}
+  - {service: catalog, level: warn, template: "cache miss for product:{id}, loading from db", rate: 15, start: -8}
+ground_truth:
+  root_cause: {category: cache_failure, service: redis}
+  remediation: {action: none}

@@ -1,0 +1,49 @@
+# Single replica: incident state lives in SQLite on a PVC. Scaling out needs a shared store (see ADR-0004).
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: aic-api, namespace: aic }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: aic-api } }
+  template:
+    metadata:
+      labels: { app: aic-api }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
+    spec:
+      automountServiceAccountToken: false   # the copilot has no cluster credentials (dry-run only)
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: api
+          image: ghcr.io/saketodin/aiops-incident-copilot:latest
+          ports: [{ containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: aic-config } }, { secretRef: { name: aic-secrets } }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts: [{ name: data, mountPath: /data }, { name: tmp, mountPath: /tmp }]
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          readinessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 10 }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: aic-data }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: aic-data, namespace: aic }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: aic-api, namespace: aic }
+spec:
+  selector: { app: aic-api }
+  ports: [{ port: 80, targetPort: 8000 }]

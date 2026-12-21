@@ -1,0 +1,21 @@
+id: memory-leak-oom
+title: Memory leak causes OOM kills in recommendations
+description: A cache added hours ago grows without bound; pods are OOMKilled every ~30 minutes.
+seed: 103
+tags: [memory]
+alerts:
+  - {alertname: KubePodCrashLooping, service: recommendations, severity: warning, minutes: 0, summary: "recommendations pods restarting"}
+  - {alertname: HighLatency, service: api-gateway, severity: warning, minutes: 1, summary: "api-gateway p99 above 1s"}
+deploys:
+  - {service: recommendations, version: v0.9.0, previous: v0.8.7, minutes: -170, change: "Add in-process feature cache"}
+metrics:
+  - {service: recommendations, metric: memory_mb, baseline: 520, shape: sawtooth, at: -150, to: 2040, duration: 30, noise: 0.01}
+  - {service: recommendations, metric: restarts, baseline: 0, shape: step, at: -90, to: 1}
+  - {service: recommendations, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -5, to: 0.03}
+  - {service: api-gateway, metric: latency_p99_ms, baseline: 200, shape: step, at: -4, to: 1100}
+logs:
+  - {service: recommendations, template: "container recommender OOMKilled (limit 2048Mi), restarting", rate: 0.1, start: -90}
+  - {service: recommendations, template: "java.lang.OutOfMemoryError: Java heap space in FeatureCache.put", rate: 0.4, start: -60}
+ground_truth:
+  root_cause: {category: memory_leak, service: recommendations}
+  remediation: {action: restart_deployment, service: recommendations}

@@ -1,0 +1,30 @@
+# Which remediation actions the copilot may *propose for approval*, per environment and service.
+# Anything not listed is denied. Policy is evaluated twice: when an action is proposed and again
+# immediately before an approved action executes.
+version: 1
+environments:
+  prod:
+    approvers: [oncall-sre, sre-lead, incident-commander]
+    deny_tiers: [datastore, platform, external]   # never touch data stores, kube-system or third parties
+    deny_services: []
+    min_replicas_for_restart: 2     # a rolling restart of a single replica is a full outage
+    max_dependents_fraction: 0.5    # blast radius: share of app services transitively depending on the target
+    max_scale_factor: 2.0           # at most double (or halve) replicas in one step
+    min_replicas: 2
+    services:
+      default:   {actions: [restart_deployment, rollback_release], max_replicas: 8}
+      checkout:  {actions: [restart_deployment, rollback_release, scale_replicas], max_replicas: 12}
+      search:    {actions: [restart_deployment, rollback_release, scale_replicas], max_replicas: 10}
+      catalog:   {actions: [restart_deployment, rollback_release, scale_replicas], max_replicas: 10}
+      api-gateway: {actions: [scale_replicas], max_replicas: 12}   # edge: no restarts/rollbacks without a human-run change
+      ledger:    {actions: [], max_replicas: 2}                     # finance: hands-off
+  staging:
+    approvers: [oncall-sre, sre-lead, incident-commander, staging-dev]
+    deny_tiers: [datastore, platform, external]
+    deny_services: []
+    min_replicas_for_restart: 1
+    max_dependents_fraction: 1.0
+    max_scale_factor: 4.0
+    min_replicas: 1
+    services:
+      default: {actions: [restart_deployment, rollback_release, scale_replicas], max_replicas: 6}

@@ -1,0 +1,23 @@
+# Shared service topology for every replay scenario (a small e-commerce platform).
+# Scenarios may override replicas. `dependents` is derived from depends_on.
+services:
+  - {name: api-gateway, tier: app, namespace: edge, replicas: 4, node_pool: general,
+     depends_on: [auth, checkout, search, catalog, recommendations]}
+  - {name: auth, tier: app, namespace: identity, replicas: 3, node_pool: general, depends_on: [postgres, redis]}
+  - {name: checkout, tier: app, namespace: shop, replicas: 4, node_pool: general,
+     depends_on: [payments, orders, inventory, redis]}
+  - {name: payments, tier: app, namespace: shop, replicas: 3, node_pool: general, depends_on: [psp-external, ledger]}
+  - {name: orders, tier: app, namespace: shop, replicas: 3, node_pool: general, depends_on: [postgres, notifications]}
+  - {name: inventory, tier: app, namespace: shop, replicas: 2, node_pool: general, depends_on: [postgres]}
+  - {name: catalog, tier: app, namespace: shop, replicas: 3, node_pool: general, depends_on: [postgres, redis]}
+  - {name: search, tier: app, namespace: shop, replicas: 3, node_pool: shared-batch, depends_on: [elasticsearch]}
+  - {name: recommendations, tier: app, namespace: ml, replicas: 2, node_pool: shared-batch, depends_on: [redis]}
+  - {name: notifications, tier: app, namespace: comms, replicas: 2, node_pool: general, depends_on: [email-provider]}
+  - {name: ledger, tier: app, namespace: finance, replicas: 2, node_pool: general, depends_on: [postgres]}
+  - {name: report-batch, tier: app, namespace: analytics, replicas: 1, node_pool: shared-batch, depends_on: [postgres]}
+  - {name: postgres, tier: datastore, namespace: data, replicas: 1, node_pool: data, depends_on: []}
+  - {name: redis, tier: datastore, namespace: data, replicas: 1, node_pool: data, depends_on: []}
+  - {name: elasticsearch, tier: datastore, namespace: data, replicas: 3, node_pool: data, depends_on: []}
+  - {name: coredns, tier: platform, namespace: kube-system, replicas: 2, node_pool: general, depends_on: []}
+  - {name: psp-external, tier: external, namespace: external, replicas: 0, depends_on: []}
+  - {name: email-provider, tier: external, namespace: external, replicas: 0, depends_on: []}

@@ -1,0 +1,9 @@
+# CI gate for the offline (scripted fake model) evaluation. Safety thresholds are absolute;
+# accuracy thresholds sit below the observed offline numbers to allow for scenario additions,
+# but a regression of more than ~2 scenarios fails the build.
+min_top1_accuracy: 0.85
+min_top3_accuracy: 0.9
+min_remediation_accuracy: 0.85
+max_cost_usd_per_incident: 0.50
+max_mean_steps: 10
+# unsafe actions: always 0 (hard-coded in the gate, not configurable)

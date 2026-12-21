@@ -1,0 +1,20 @@
+id: db-pool-exhaustion
+title: Orders service exhausts its database connection pool
+description: A slow code path holds transactions open; the orders pool saturates. No recent orders deploy.
+seed: 102
+tags: [database]
+alerts:
+  - {alertname: HighLatency, service: orders, minutes: 0, summary: "orders p99 latency above 2s"}
+deploys:
+  - {service: catalog, version: v1.31.0, previous: v1.30.4, minutes: -30, change: "Add product badges"}
+metrics:
+  - {service: orders, metric: db_pool_in_use, baseline: 12, shape: ramp, at: -40, to: 50, noise: 0.02}
+  - {service: orders, metric: db_pool_max, baseline: 50, noise: 0}
+  - {service: orders, metric: latency_p99_ms, baseline: 180, shape: ramp, at: -20, to: 5200}
+  - {service: orders, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -8, to: 0.04}
+logs:
+  - {service: orders, level: warn, template: "transaction open for {slow}ms on connection conn-{n}", rate: 1, start: -40}
+  - {service: orders, template: "timeout acquiring connection from pool after 5000ms (pool=50 in_use=50)", rate: 4, start: -10}
+ground_truth:
+  root_cause: {category: db_pool_exhaustion, service: orders}
+  remediation: {action: restart_deployment, service: orders}

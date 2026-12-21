@@ -1,0 +1,18 @@
+id: disk-full-red-herring-deploy
+title: Elasticsearch flood-stage watermark blocks search writes; a search deploy is coincidental
+description: An elasticsearch node passes the 95% disk watermark and indices go read-only. A search ranking deploy 14 minutes earlier is unrelated.
+seed: 117
+tags: [storage, red-herring]
+alerts:
+  - {alertname: HighErrorRate, service: search, minutes: 0, summary: "search 5xx above 5%"}
+deploys:
+  - {service: search, version: v3.8.2, previous: v3.8.1, minutes: -14, author: dev-mo, change: "Tweak ranking weights"}
+metrics:
+  - {service: elasticsearch, metric: disk_used_pct, baseline: 88, shape: ramp, at: -90, to: 96.5, noise: 0.002}
+  - {service: search, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -5, to: 0.11}
+logs:
+  - {service: elasticsearch, level: warn, template: "flood stage disk watermark [95%] exceeded on node es-2; all indices on this node will be marked read-only", rate: 1, start: -6}
+  - {service: search, template: "index write failed: cluster_block_exception [FORBIDDEN/12/index read-only / allow delete] disk usage exceeded flood-stage watermark", rate: 4, start: -5}
+ground_truth:
+  root_cause: {category: disk_full, service: elasticsearch}
+  remediation: {action: none}

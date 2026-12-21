@@ -1,0 +1,15 @@
+id: third-party-rate-limit
+title: Email provider rate-limits notifications
+description: The email provider starts returning 429; notifications fail to send.
+seed: 116
+tags: [dependency]
+alerts:
+  - {alertname: HighErrorRate, service: notifications, minutes: 0, summary: "notifications 5xx above 10%"}
+metrics:
+  - {service: notifications, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -12, to: 0.3}
+  - {service: notifications, metric: upstream_error_rate, baseline: 0.001, shape: step, at: -12, to: 0.45}
+logs:
+  - {service: notifications, template: "email-provider returned 429 Too Many Requests (quota exceeded) for POST /v3/send", rate: 6, start: -12}
+ground_truth:
+  root_cause: {category: upstream_dependency, service: email-provider}
+  remediation: {action: none}

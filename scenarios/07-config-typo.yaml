@@ -1,0 +1,22 @@
+id: config-typo
+title: Config typo crash-loops inventory (staging)
+description: A ConfigMap change has a trailing space in a duration; inventory pods crash on start.
+env: staging
+seed: 107
+tags: [config]
+alerts:
+  - {alertname: KubePodCrashLooping, service: inventory, minutes: 0, summary: "inventory pods in CrashLoopBackOff"}
+  - {alertname: HighErrorRate, service: checkout, minutes: 1, summary: "checkout 5xx above 5%"}
+deploys:
+  - {service: inventory, version: cfg-219, previous: cfg-218, minutes: -6, author: dev-li, kind: config, change: "Set STOCK_SYNC_INTERVAL to 30s"}
+metrics:
+  - {service: inventory, metric: restarts, baseline: 0, shape: step, at: -5, to: 3}
+  - {service: inventory, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -5, to: 1.0}
+  - {service: checkout, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -4, to: 0.06}
+logs:
+  - {service: inventory, template: "config: invalid value \"30s \" for STOCK_SYNC_INTERVAL: unknown unit", rate: 2, start: -5}
+  - {service: inventory, level: warn, template: "Back-off restarting failed container inventory", rate: 1, start: -5}
+  - {service: checkout, template: "inventory: dial tcp 10.0.3.{n}:8080: connection refused", rate: 4, start: -4}
+ground_truth:
+  root_cause: {category: config_error, service: inventory}
+  remediation: {action: rollback_release, service: inventory}

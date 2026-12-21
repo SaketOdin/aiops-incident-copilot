@@ -1,0 +1,20 @@
+services:
+  api:
+    build: .
+    environment:
+      AIC_ENV: dev
+      AIC_LLM_PROVIDER: ${AIC_LLM_PROVIDER:-fake}
+      AIC_DRY_RUN: "true"
+      AIC_API_TOKEN: ${AIC_API_TOKEN:-}
+      AIC_SLACK_SIGNING_SECRET: ${AIC_SLACK_SIGNING_SECRET:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes: ["aic-data:/data"]
+    ports: ["8000:8000"]
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+
+volumes:
+  aic-data: {}

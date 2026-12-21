@@ -1,0 +1,17 @@
+id: bad-deploy-latency
+title: Search release regresses latency (no errors)
+description: A search release expands fuzzy terms; elasticsearch queries become expensive.
+seed: 113
+tags: [deploy, latency]
+alerts:
+  - {alertname: HighLatency, service: search, minutes: 0, summary: "search p99 above 1.5s"}
+deploys:
+  - {service: search, version: v3.9.0, previous: v3.8.1, minutes: -15, author: dev-mo, change: "Upgrade query builder; enable fuzzy term expansion"}
+metrics:
+  - {service: search, metric: latency_p99_ms, baseline: 210, shape: step, at: -14, to: 2400}
+  - {service: elasticsearch, metric: cpu_util, baseline: 0.3, shape: step, at: -14, to: 0.9}
+logs:
+  - {service: search, level: warn, template: "elasticsearch query took {slow}ms (terms expanded: 4096, build v3.9.0)", rate: 6, start: -14}
+ground_truth:
+  root_cause: {category: bad_deploy, service: search}
+  remediation: {action: rollback_release, service: search}

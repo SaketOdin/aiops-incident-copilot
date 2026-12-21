@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: aic-config, namespace: aic }
+data:
+  AIC_ENV: prod
+  AIC_LLM_PROVIDER: claude
+  AIC_DRY_RUN: "true"          # no live executor exists; keep dry-run
+  AIC_MAX_STEPS: "12"
+  AIC_MAX_TOOL_CALLS: "40"
+  AIC_MAX_COST_USD: "2.0"
+  AIC_DATABASE_PATH: /data/aic.db
+---
+# Create the secret out of band, e.g.:
+#   kubectl -n aic create secret generic aic-secrets \
+#     --from-literal=ANTHROPIC_API_KEY=... --from-literal=AIC_API_TOKEN=... --from-literal=AIC_SLACK_SIGNING_SECRET=...

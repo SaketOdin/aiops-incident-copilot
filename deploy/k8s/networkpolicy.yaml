@@ -1,0 +1,15 @@
+# Ingress only from Alertmanager and the ingress controller; egress only to DNS and HTTPS (Claude API).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: aic-api, namespace: aic }
+spec:
+  podSelector: { matchLabels: { app: aic-api } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports: [{ port: 8000 }]
+  egress:
+    - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - ports: [{ port: 443, protocol: TCP }]

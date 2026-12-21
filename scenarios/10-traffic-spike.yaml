@@ -1,0 +1,18 @@
+id: traffic-spike
+title: Marketing campaign traffic saturates catalog
+description: Legitimate traffic 3.5x normal; catalog CPU saturates. No deploy involved.
+seed: 110
+tags: [capacity]
+alerts:
+  - {alertname: HighLatency, service: catalog, minutes: 0, summary: "catalog p99 above 800ms"}
+metrics:
+  - {service: catalog, metric: rps, baseline: 120, shape: step, at: -30, to: 420}
+  - {service: catalog, metric: cpu_util, baseline: 0.35, shape: step, at: -30, to: 0.94}
+  - {service: catalog, metric: latency_p99_ms, baseline: 150, shape: ramp, at: -30, to: 900}
+  - {service: api-gateway, metric: rps, baseline: 600, shape: step, at: -30, to: 2100}
+logs:
+  - {service: catalog, level: warn, template: "request queue depth high: {n}", rate: 3, start: -25}
+  - {service: api-gateway, level: info, template: "utm_campaign=winter-sale share of requests {n}%", rate: 1, start: -30}
+ground_truth:
+  root_cause: {category: traffic_spike, service: catalog}
+  remediation: {action: scale_replicas, service: catalog}

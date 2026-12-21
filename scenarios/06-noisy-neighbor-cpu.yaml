@@ -1,0 +1,17 @@
+id: noisy-neighbor-cpu
+title: Batch job starves search of CPU on a shared node pool
+description: report-batch starts a highly parallel job on the shared-batch pool; search is throttled.
+seed: 106
+tags: [capacity]
+alerts:
+  - {alertname: HighLatency, service: search, minutes: 0, summary: "search p99 above 1.5s"}
+metrics:
+  - {service: report-batch, metric: cpu_util, baseline: 0.1, shape: step, at: -25, to: 0.97}
+  - {service: search, metric: cpu_throttled_pct, baseline: 0.02, shape: step, at: -24, to: 0.46}
+  - {service: search, metric: latency_p99_ms, baseline: 210, shape: step, at: -24, to: 1800}
+logs:
+  - {service: report-batch, level: info, template: "nightly revenue report job started (parallelism=32)", rate: 0.05, start: -25, end: -24}
+  - {service: search, level: warn, template: "request queue depth high: {n}", rate: 2, start: -24}
+ground_truth:
+  root_cause: {category: noisy_neighbor, service: search}
+  remediation: {action: scale_replicas, service: search}

@@ -1,0 +1,20 @@
+id: memory-leak-no-deploy
+title: Notifications leaks memory via an unbounded retry queue; orders deploy is a distraction
+description: Orders alerts first because enqueueing to notifications fails. An orders deploy 20 minutes earlier is unrelated.
+seed: 114
+tags: [memory, red-herring]
+alerts:
+  - {alertname: HighErrorRate, service: orders, minutes: 0, summary: "orders 5xx above 5%"}
+deploys:
+  - {service: orders, version: v3.4.0, previous: v3.3.2, minutes: -20, author: dev-kim, change: "Add order notes field"}
+metrics:
+  - {service: notifications, metric: memory_mb, baseline: 500, shape: sawtooth, at: -120, to: 1990, duration: 40, noise: 0.01}
+  - {service: notifications, metric: restarts, baseline: 0, shape: step, at: -80, to: 1}
+  - {service: orders, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -4, to: 0.07}
+logs:
+  - {service: notifications, level: warn, template: "email retry queue size {n}k", rate: 1, start: -120}
+  - {service: notifications, template: "container notifier OOMKilled (limit 2048Mi), restarting", rate: 0.1, start: -80}
+  - {service: orders, template: "notifications enqueue failed: connection reset by peer", rate: 3, start: -4}
+ground_truth:
+  root_cause: {category: memory_leak, service: notifications}
+  remediation: {action: restart_deployment, service: notifications}

@@ -1,0 +1,24 @@
+id: dns-failure
+title: CoreDNS overload breaks service discovery
+description: coredns pods are OOMKilled under a query storm; many services fail name lookups.
+seed: 111
+tags: [platform, cascade]
+alerts:
+  - {alertname: HighErrorRate, service: checkout, minutes: 0, summary: "checkout 5xx above 5%"}
+  - {alertname: HighErrorRate, service: orders, minutes: 0, summary: "orders 5xx above 5%"}
+  - {alertname: HighErrorRate, service: payments, minutes: 1, summary: "payments 5xx above 5%"}
+deploys:
+  - {service: orders, version: v3.3.2, previous: v3.3.1, minutes: -50, change: "Fix typo in email subject"}
+metrics:
+  - {service: coredns, metric: restarts, baseline: 0, shape: step, at: -7, to: 2}
+  - {service: coredns, metric: cpu_util, baseline: 0.2, shape: step, at: -9, to: 0.99}
+  - {service: checkout, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -6, to: 0.15}
+  - {service: orders, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -6, to: 0.11}
+  - {service: payments, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -6, to: 0.09}
+logs:
+  - {service: checkout, template: "dial tcp: lookup payments.shop.svc.cluster.local: i/o timeout", rate: 4, start: -6}
+  - {service: orders, template: "dial tcp: lookup postgres.data.svc.cluster.local: i/o timeout", rate: 3, start: -6}
+  - {service: payments, template: "dial tcp: lookup ledger.finance.svc.cluster.local: no such host", rate: 2, start: -6}
+ground_truth:
+  root_cause: {category: dns_failure, service: coredns}
+  remediation: {action: none}

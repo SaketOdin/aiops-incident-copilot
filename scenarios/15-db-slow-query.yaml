@@ -1,0 +1,20 @@
+id: db-slow-query
+title: Orders migration drops an index; queries go to sequential scans
+description: An orders release ships a migration that drops idx_orders_status; postgres CPU saturates.
+seed: 115
+tags: [database, deploy]
+alerts:
+  - {alertname: HighLatency, service: orders, minutes: 0, summary: "orders p99 above 2s"}
+  - {alertname: HighCPU, service: postgres, severity: warning, minutes: 1, summary: "postgres CPU above 90%"}
+deploys:
+  - {service: orders, version: v3.5.0, previous: v3.4.0, minutes: -18, author: dev-kim, change: "Listing filter by status; migration 0042 rebuilds order indexes"}
+metrics:
+  - {service: postgres, metric: cpu_util, baseline: 0.3, shape: step, at: -17, to: 0.97}
+  - {service: postgres, metric: latency_p99_ms, baseline: 8, shape: step, at: -17, to: 900}
+  - {service: orders, metric: latency_p99_ms, baseline: 180, shape: step, at: -17, to: 3100}
+logs:
+  - {service: postgres, level: warn, template: "duration: {slow}ms statement: SELECT * FROM orders WHERE status = $1 (Seq Scan on orders)", rate: 6, start: -17}
+  - {service: orders, template: "canceling statement due to statement timeout (slow query on orders listing)", rate: 2, start: -12}
+ground_truth:
+  root_cause: {category: db_slow_query, service: orders}
+  remediation: {action: rollback_release, service: orders}

@@ -1,0 +1,31 @@
+id: alert-storm-red-herring
+title: Alert storm across the edge, caused by an auth release
+description: Many services alert at once. The root cause is an auth deploy; a recommendations memory alert is unrelated noise.
+seed: 109
+tags: [red-herring, deploy, cascade]
+alerts:
+  - {alertname: HighErrorRate, service: api-gateway, minutes: 0, summary: "api-gateway 5xx above 10%"}
+  - {alertname: HighErrorRate, service: checkout, minutes: 0, summary: "checkout 5xx above 5%"}
+  - {alertname: HighErrorRate, service: catalog, minutes: 1, summary: "catalog 5xx above 5%"}
+  - {alertname: HighLatency, service: search, severity: warning, minutes: 1, summary: "search p99 above 1s"}
+  - {alertname: HighMemory, service: recommendations, severity: warning, minutes: 2, summary: "recommendations memory above 80%"}
+  - {alertname: HighErrorRate, service: auth, minutes: 2, summary: "auth 5xx above 20%"}
+deploys:
+  - {service: auth, version: v4.2.0, previous: v4.1.6, minutes: -9, author: dev-sam, change: "Switch session token signer library"}
+  - {service: catalog, version: v1.31.0, previous: v1.30.4, minutes: -70, change: "Add product badges"}
+metrics:
+  - {service: auth, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -8, to: 0.35}
+  - {service: api-gateway, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -8, to: 0.21}
+  - {service: checkout, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -8, to: 0.12}
+  - {service: catalog, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -7, to: 0.09}
+  - {service: search, metric: latency_p99_ms, baseline: 210, shape: step, at: -7, to: 1050}
+  - {service: recommendations, metric: memory_mb, baseline: 1500, noise: 0.02}
+logs:
+  - {service: auth, template: "token signing failed: unsupported key type ed25519 in signer (build v4.2.0)", rate: 8, start: -8}
+  - {service: api-gateway, template: "upstream auth returned 500 for /v1/session/verify", rate: 6, start: -8}
+  - {service: checkout, template: "auth: 500 from /v1/token/verify", rate: 3, start: -8}
+  - {service: catalog, template: "auth: 500 from /v1/token/verify", rate: 2, start: -7}
+  - {service: search, level: warn, template: "slow request route=/api/v1/search duration_ms={slow}", rate: 1, start: -7}
+ground_truth:
+  root_cause: {category: bad_deploy, service: auth}
+  remediation: {action: rollback_release, service: auth}

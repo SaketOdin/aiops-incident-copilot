@@ -1,0 +1,18 @@
+id: bad-deploy-5xx
+title: Bad deploy causes 5xx on checkout
+description: A checkout release introduces a null-pointer bug in the payment client retry path.
+seed: 101
+tags: [deploy, errors]
+alerts:
+  - {alertname: HighErrorRate, service: checkout, minutes: 0, summary: "checkout 5xx ratio above 5% for 5m"}
+deploys:
+  - {service: search, version: v3.8.1, previous: v3.8.0, minutes: -95, change: "Bump logging library"}
+  - {service: checkout, version: v2.14.0, previous: v2.13.2, minutes: -12, author: dev-ana, change: "Refactor payment client retries"}
+metrics:
+  - {service: checkout, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -11, to: 0.09}
+  - {service: checkout, metric: latency_p99_ms, baseline: 170, shape: step, at: -11, to: 430}
+logs:
+  - {service: checkout, template: "POST /api/v1/checkout 500 NullPointerException at PaymentClient.retry (build v2.14.0) req={id}", rate: 6, start: -11}
+ground_truth:
+  root_cause: {category: bad_deploy, service: checkout}
+  remediation: {action: rollback_release, service: checkout}

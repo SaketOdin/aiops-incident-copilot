@@ -1,0 +1,21 @@
+id: upstream-latency
+title: Payment provider latency slows checkout
+description: The external PSP degrades; payments and checkout latency rise. Our services are healthy.
+seed: 104
+tags: [dependency]
+alerts:
+  - {alertname: HighLatency, service: checkout, minutes: 0, summary: "checkout p99 latency above 3s"}
+  - {alertname: HighErrorRate, service: payments, minutes: 1, summary: "payments 5xx above 5%"}
+deploys:
+  - {service: notifications, version: v2.2.0, previous: v2.1.9, minutes: -25, change: "New email templates"}
+metrics:
+  - {service: payments, metric: upstream_latency_ms, baseline: 280, shape: step, at: -20, to: 4600}
+  - {service: payments, metric: latency_p99_ms, baseline: 320, shape: step, at: -20, to: 5000}
+  - {service: payments, metric: http_5xx_rate, baseline: 0.002, shape: step, at: -18, to: 0.07}
+  - {service: checkout, metric: latency_p99_ms, baseline: 170, shape: step, at: -20, to: 5200}
+logs:
+  - {service: payments, template: "deadline exceeded calling psp-external POST /v2/charges after 5000ms", rate: 5, start: -20}
+  - {service: checkout, level: warn, template: "payments call slow: {slow}ms", rate: 3, start: -20}
+ground_truth:
+  root_cause: {category: upstream_dependency, service: psp-external}
+  remediation: {action: none}
