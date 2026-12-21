@@ -5,8 +5,6 @@ tools, builds a timeline, and ranks root-cause hypotheses that must cite evidenc
 a remediation (restart, rollback, scale). Nothing runs until an authorised human approves it, and the
 action has to pass a policy file and a blast-radius check twice. Execution is dry-run by default.
 
-Designed and directed by Saket Gupta; code largely written with Claude (AI pair-programmer).
-
 ```mermaid
 flowchart LR
   AM[Alertmanager webhook] --> API[FastAPI]
