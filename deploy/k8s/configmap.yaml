@@ -12,4 +12,5 @@ data:
 ---
 # Create the secret out of band, e.g.:
 #   kubectl -n aic create secret generic aic-secrets \
-#     --from-literal=ANTHROPIC_API_KEY=... --from-literal=AIC_API_TOKEN=... --from-literal=AIC_SLACK_SIGNING_SECRET=...
+#     --from-literal=ANTHROPIC_API_KEY=... --from-literal=AIC_API_TOKEN=... \
+#     --from-literal=AIC_APPROVER_TOKENS=oncall-sre:...,sre-lead:... --from-literal=AIC_SLACK_SIGNING_SECRET=...
