@@ -57,7 +57,7 @@ jobs:
       - run: pip install -e .
       - name: Container integration test (webhook -> investigation -> approval)
         run: |
-          docker run -d --name aic -p 8000:8000 aiops-incident-copilot:ci
+          docker run -d --name aic -e AIC_ENV=dev -p 8000:8000 aiops-incident-copilot:ci
           python scripts/smoke_api.py http://localhost:8000 alert-storm-red-herring
           docker logs aic | tail -20
           docker rm -f aic

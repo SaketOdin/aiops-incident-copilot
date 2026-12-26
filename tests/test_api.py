@@ -129,3 +129,49 @@ def test_replay_endpoint_and_404s(api) -> None:
     assert r.status_code == 202
     assert client.get(f"/incidents/{r.json()['incident_id']}").json()["status"] == "awaiting_approval"
     assert client.get("/incidents/missing").status_code == 404
+
+
+def test_prod_refuses_to_start_without_a_token() -> None:
+    with pytest.raises(ValueError, match="AIC_API_TOKEN"):
+        Settings(env="prod", _env_file=None)  # type: ignore[call-arg]
+    with pytest.raises(ValueError, match="AIC_APPROVER_TOKENS"):
+        Settings(approver_tokens="sre-lead", _env_file=None)  # type: ignore[call-arg]
+
+
+def _approval_client(approver_tokens: str) -> tuple[TestClient, Container]:
+    settings = Settings(env="prod", database_path=":memory:", api_token=TOKEN, approver_tokens=approver_tokens,
+                        _env_file=None)  # type: ignore[call-arg]
+    c = build_container(settings)
+    return TestClient(create_app(settings, c)), c
+
+
+def test_approver_name_comes_from_the_token() -> None:
+    client, c = _approval_client("sre-lead:lead-tok, oncall-sre:oncall-tok")
+    with client:
+        inc = _webhook(client, c, "bad-deploy-5xx")["incident_id"]
+        (action,) = c.store.list_actions(inc)
+        url = f"/incidents/{inc}/actions/{action.id}/approve"
+
+        def approve(name: str, token: str | None) -> int:
+            headers = {"Authorization": f"Bearer {token}"} if token else {}
+            return client.post(url, json={"approver": name}, headers=headers).status_code
+
+        assert approve("sre-lead", None) == 401
+        assert approve("sre-lead", TOKEN) == 401  # the shared service token is not a person
+        assert approve("sre-lead", "oncall-tok") == 403
+        (action,) = c.store.list_actions(inc)
+        assert action.status.value == "pending"
+        assert approve("sre-lead", "lead-tok") == 200
+        (action,) = c.store.list_actions(inc)
+        assert action.decided_by == "sre-lead"
+    c.close()
+
+
+def test_prod_api_approvals_are_off_without_approver_tokens() -> None:
+    client, c = _approval_client("")
+    with client:
+        inc = _webhook(client, c, "bad-deploy-5xx")["incident_id"]
+        (action,) = c.store.list_actions(inc)
+        r = client.post(f"/incidents/{inc}/actions/{action.id}/approve", json={"approver": "sre-lead"}, headers=AUTH)
+        assert r.status_code == 403 and "AIC_APPROVER_TOKENS" in r.text
+    c.close()

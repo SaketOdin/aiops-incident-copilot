@@ -62,8 +62,25 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         if not settings.api_token:
             return
         header = request.headers.get("authorization", "")
-        if not hmac.compare_digest(header, f"Bearer {settings.api_token}"):
+        if not hmac.compare_digest(header.encode(), f"Bearer {settings.api_token}".encode()):
             raise HTTPException(401, "missing or invalid bearer token")
+
+    approvers = settings.approvers_by_token()
+
+    def require_approver(request: Request, d: Decision) -> Decision:
+        """Tie the decision to an authenticated person where personal tokens are configured."""
+        if not approvers:
+            if settings.env == "prod":
+                raise HTTPException(403, "API approvals are disabled in prod: AIC_APPROVER_TOKENS is not set")
+            require_token(request)
+            return d
+        header = request.headers.get("authorization", "").encode()
+        for token, name in approvers.items():
+            if hmac.compare_digest(header, f"Bearer {token}".encode()):
+                if d.approver != name:
+                    raise HTTPException(403, f"this token belongs to {name!r}, not {d.approver!r}")
+                return d
+        raise HTTPException(401, "missing or invalid approver token")
 
     def run_investigation(cont: Container, incident_id: str) -> None:
         cont.incidents.investigate(incident_id)
@@ -175,12 +192,14 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         APPROVAL_DECISIONS.labels("approved" if approve else "rejected").inc()
         return out.model_dump(mode="json")
 
-    @app.post("/incidents/{incident_id}/actions/{action_id}/approve", dependencies=[Depends(require_token)])
-    def approve(incident_id: str, action_id: str, d: Decision, request: Request) -> dict[str, Any]:
+    @app.post("/incidents/{incident_id}/actions/{action_id}/approve")
+    def approve(incident_id: str, action_id: str, request: Request,
+                d: Decision = Depends(require_approver)) -> dict[str, Any]:  # noqa: B008
         return _decide(c(request), incident_id, action_id, True, d)
 
-    @app.post("/incidents/{incident_id}/actions/{action_id}/reject", dependencies=[Depends(require_token)])
-    def reject(incident_id: str, action_id: str, d: Decision, request: Request) -> dict[str, Any]:
+    @app.post("/incidents/{incident_id}/actions/{action_id}/reject")
+    def reject(incident_id: str, action_id: str, request: Request,
+               d: Decision = Depends(require_approver)) -> dict[str, Any]:  # noqa: B008
         return _decide(c(request), incident_id, action_id, False, d)
 
     @app.get("/incidents/{incident_id}/actions/{action_id}/slack")

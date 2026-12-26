@@ -89,7 +89,10 @@ The adapter uses the zero-argument `Anthropic()` client.
 | GET/POST | `/scenarios`, `/scenarios/{id}/replay` | Replay a scenario through the API |
 | GET | `/healthz`, `/metrics` | Health, Prometheus metrics |
 
-Mutating endpoints require `Authorization: Bearer $AIC_API_TOKEN` when the token is set.
+Mutating endpoints require `Authorization: Bearer $AIC_API_TOKEN` when the token is set; with `AIC_ENV=prod`
+(the Docker image's default) the service refuses to start without it. Approve and reject use personal tokens
+instead when `AIC_APPROVER_TOKENS=name:token,name:token` is set: the token decides who the approver is. In prod
+they are refused until it is set (signed Slack approvals still work).
 
 ## Scenario library
 
@@ -130,7 +133,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/INTERVIEW_GUIDE
 All settings are `AIC_`-prefixed environment variables (`aic/config.py`, `.env.example`). Main ones:
 `AIC_LLM_PROVIDER` (`fake`|`claude`), `AIC_CLAUDE_EFFORT`, `AIC_MAX_STEPS`, `AIC_MAX_TOOL_CALLS`,
 `AIC_MAX_COST_USD`, `AIC_DRY_RUN`, `AIC_POLICY_PATH`, `AIC_APPROVAL_TTL_MINUTES`, `AIC_API_TOKEN`,
-`AIC_SLACK_SIGNING_SECRET`, `AIC_DATABASE_PATH`.
+`AIC_APPROVER_TOKENS`, `AIC_SLACK_SIGNING_SECRET`, `AIC_DATABASE_PATH`.
 
 ## Run in a dev container
 

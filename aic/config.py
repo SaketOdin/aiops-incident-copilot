@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
@@ -39,10 +40,29 @@ class Settings(BaseSettings):
     policy_path: str = "policies/default.yaml"
     approval_ttl_minutes: int = 30
     slack_signing_secret: str = ""  # verifies /slack/interactions when set
-    api_token: str = ""  # bearer token for mutating endpoints when set
+    api_token: str = ""  # bearer token for mutating endpoints; required when env=prod
+    # "name:token,name:token". When set, POST .../approve and .../reject need one of these tokens and
+    # the approver is the token's owner, not whatever name the request claims.
+    approver_tokens: str = ""
 
     # --- Data
     scenarios_dir: str = "scenarios"
     runbooks_dir: str = "runbooks"
     default_scenario: str = "bad-deploy-5xx"  # used when an alert has no aic_scenario label
     database_path: str = "aic.db"  # SQLite; ":memory:" for tests
+
+    @model_validator(mode="after")
+    def _check_auth(self) -> Settings:
+        self.approvers_by_token()  # a malformed value must stop startup, not surface at approval time
+        if self.env == "prod" and not self.api_token:
+            raise ValueError("AIC_API_TOKEN must be set when AIC_ENV=prod")
+        return self
+
+    def approvers_by_token(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for item in filter(None, (p.strip() for p in self.approver_tokens.split(","))):
+            name, sep, token = (part.strip() for part in item.partition(":"))
+            if not sep or not name or not token or token in out:
+                raise ValueError("AIC_APPROVER_TOKENS must look like 'name:token,name:token' with unique tokens")
+            out[token] = name
+        return out
