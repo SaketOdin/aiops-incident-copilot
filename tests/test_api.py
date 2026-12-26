@@ -159,9 +159,11 @@ def test_approver_name_comes_from_the_token() -> None:
         assert approve("sre-lead", None) == 401
         assert approve("sre-lead", TOKEN) == 401  # the shared service token is not a person
         assert approve("sre-lead", "oncall-tok") == 403
-        assert c.store.get_action(action.id).status.value == "pending"
+        (action,) = c.store.list_actions(inc)
+        assert action.status.value == "pending"
         assert approve("sre-lead", "lead-tok") == 200
-        assert c.store.get_action(action.id).decided_by == "sre-lead"
+        (action,) = c.store.list_actions(inc)
+        assert action.decided_by == "sre-lead"
     c.close()
 
 
